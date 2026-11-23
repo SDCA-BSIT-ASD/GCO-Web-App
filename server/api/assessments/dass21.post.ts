@@ -31,6 +31,13 @@ interface Dass21Responses extends Record<string, unknown> {
 
 type Severity = 'Normal' | 'Mild' | 'Moderate' | 'Severe' | 'Extremely Severe'
 
+// These upper-bound values define the severity ranges used after each
+// DASS-21 raw subscale score is multiplied by two:
+// Normal: Depression 0-9, Anxiety 0-7, Stress 0-14
+// Mild: Depression 10-13, Anxiety 8-9, Stress 15-18
+// Moderate: Depression 14-20, Anxiety 10-14, Stress 19-25
+// Severe: Depression 21-27, Anxiety 15-19, Stress 26-33
+// Extremely Severe: Depression 28+, Anxiety 20+, Stress 34+
 interface SeverityThresholds {
   normal: number
   mild: number
@@ -45,6 +52,7 @@ const DEPRESSION_THRESHOLDS: SeverityThresholds = {
   severe: 27
 }
 
+// Anxiety uses lower threshold boundaries than Depression and Stress.
 const ANXIETY_THRESHOLDS: SeverityThresholds = {
   normal: 7,
   mild: 9,
@@ -52,6 +60,7 @@ const ANXIETY_THRESHOLDS: SeverityThresholds = {
   severe: 19
 }
 
+// Stress has its own severity boundaries.
 const STRESS_THRESHOLDS: SeverityThresholds = {
   normal: 14,
   mild: 18,
@@ -59,7 +68,10 @@ const STRESS_THRESHOLDS: SeverityThresholds = {
   severe: 33
 }
 
-// Create the same error response format for authentication and validation failures.
+/**
+ * Creates a consistent API error for authentication, validation, and persistence
+ * failures, including both an HTTP status and a client-readable message.
+ */
 function throwApiError(statusCode: number, message: string): never {
   throw createError({
     statusCode,
@@ -71,12 +83,18 @@ function throwApiError(statusCode: number, message: string): never {
   })
 }
 
-// Narrow unknown input to a non-null object that can be inspected safely.
+/**
+ * Confirms that an unknown value is a non-null, non-array object before
+ * request properties are accessed.
+ */
 function isObject(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
 
-// Confirm that every expected response is valid before narrowing its type.
+/**
+ * Validates every expected item response and narrows the object to the typed
+ * DASS-21 response shape only when all values are integer scores from 0 to 3.
+ */
 function hasValidResponseValues(
   responses: Record<string, unknown>,
   expectedItems: string[]
@@ -97,6 +115,10 @@ function hasValidResponseValues(
   return true
 }
 
+/**
+ * Maps a scaled subscale score to the corresponding severity.
+ * The ordered upper-bound checks keep the ranges contiguous and non-overlapping.
+ */
 function classifySeverity(
   finalScore: number,
   thresholds: SeverityThresholds
@@ -108,7 +130,10 @@ function classifySeverity(
   return 'Extremely Severe'
 }
 
-// Check the request structure and every submitted DASS-21 response before processing it.
+/**
+ * Validates the request envelope and requires exactly one response for each of
+ * the 21 DASS-21 items before scoring or saving the submission.
+ */
 function validateRequestBody(body: unknown): Dass21Responses {
   if (!isObject(body)) {
     throwApiError(400, 'Request body must contain a responses object.')
@@ -125,7 +150,7 @@ function validateRequestBody(body: unknown): Dass21Responses {
     throwApiError(400, 'The responses property must be an object.')
   }
 
-  // List the only valid item names and compare them with the submitted keys.
+  // These are the only accepted field names for the 21 DASS-21 responses.
   const expectedItems = [
     'item1', 'item2', 'item3', 'item4', 'item5',
     'item6', 'item7', 'item8', 'item9', 'item10',
@@ -145,7 +170,7 @@ function validateRequestBody(body: unknown): Dass21Responses {
     throwApiError(400, 'All 21 assessment items are required.')
   }
 
-  // The type guard checks that responses are numbers and whole values from 0 through 3.
+  // Each response must be a whole-number choice from the DASS-21 scale.
   if (!hasValidResponseValues(responses, expectedItems)) {
     throwApiError(400, 'Each response must be an integer between 0 and 3.')
   }
@@ -153,16 +178,23 @@ function validateRequestBody(body: unknown): Dass21Responses {
   return responses
 }
 
-// Handle DASS-21 submissions after authentication, authorization, and validation.
+/**
+ * Receives POST submissions for the DASS-21 assessment endpoint. It restricts
+ * access to authenticated students, validates the 21 responses, calculates
+ * subscale results, stores the assessment, and returns the computed outcome.
+ */
 export default defineEventHandler(async (event) => {
-  // Read the authenticated user from the existing signed session cookie.
+  // This endpoint acts as its own authentication guard: the signed session
+  // identifies the submitting account, while the request body cannot provide a
+  // student ID or choose another student.
   const sessionUser = getSessionUser(event)
 
   if (!sessionUser?.emailAddress) {
     return throwApiError(401, 'Unauthorized. Please log in to submit your assessment.')
   }
 
-  // A matching Student document confirms that the authenticated account is a student.
+  // A matching Student document confirms that the authenticated account is a
+  // student rather than merely an authenticated user.
   const student = await StudentModel.findOne({
     emailAddress: sessionUser.emailAddress
   })
@@ -171,10 +203,12 @@ export default defineEventHandler(async (event) => {
     return throwApiError(403, 'Access denied. Only authenticated students can submit this assessment.')
   }
 
-  // Read and validate the submitted body before allowing the request to continue.
+  // Reject malformed, incomplete, or invalid submissions before any score or
+  // database operation is performed.
   const body = await readBody(event)
   const responses = validateRequestBody(body)
 
+  // DASS-21 Depression items: 3, 5, 10, 13, 16, 17, and 21.
   const depressionRawScore =
     responses.item3 +
     responses.item5 +
@@ -184,6 +218,7 @@ export default defineEventHandler(async (event) => {
     responses.item17 +
     responses.item21
 
+  // DASS-21 Anxiety items: 2, 4, 7, 9, 15, 19, and 20.
   const anxietyRawScore =
     responses.item2 +
     responses.item4 +
@@ -193,6 +228,7 @@ export default defineEventHandler(async (event) => {
     responses.item19 +
     responses.item20
 
+  // DASS-21 Stress items: 1, 6, 8, 11, 12, 14, and 18.
   const stressRawScore =
     responses.item1 +
     responses.item6 +
@@ -202,6 +238,8 @@ export default defineEventHandler(async (event) => {
     responses.item14 +
     responses.item18
 
+  // Multiply each raw subscale score by two before applying the severity
+  // thresholds used by the assessment.
   const depressionFinalScore = depressionRawScore * 2
   const anxietyFinalScore = anxietyRawScore * 2
   const stressFinalScore = stressRawScore * 2
@@ -209,6 +247,9 @@ export default defineEventHandler(async (event) => {
   const anxietySeverity = classifySeverity(anxietyFinalScore, ANXIETY_THRESHOLDS)
   const stressSeverity = classifySeverity(stressFinalScore, STRESS_THRESHOLDS)
 
+  // Any Severe or Extremely Severe subscale requires prioritized counselor
+  // review. Normal, Mild, and Moderate results do not set this condition.
+  // The resulting boolean identifies submissions that need counselor attention.
   const requiresCounselorReview =
     depressionSeverity === 'Severe' ||
     depressionSeverity === 'Extremely Severe' ||
@@ -220,6 +261,8 @@ export default defineEventHandler(async (event) => {
   let submission
 
   try {
+    // Store the authenticated student's ID, all 21 answers, the calculated
+    // subscale results, and the time this assessment was submitted.
     submission = await StudentResponseModel.create({
       studentId: student._id,
       assessmentType: 'DASS-21',
@@ -246,6 +289,7 @@ export default defineEventHandler(async (event) => {
         responses.item20,
         responses.item21
       ],
+      // Preserve the three computed categories in the required compact format.
       overallSeverity: `(D) ${depressionSeverity}, (A) ${anxietySeverity}, (S) ${stressSeverity}`,
       scores: {
         depression: {
@@ -268,6 +312,8 @@ export default defineEventHandler(async (event) => {
     })
 
     if (requiresCounselorReview) {
+      // Persist a separate pending flag so qualifying submissions can be
+      // identified for prioritized counselor review.
       await FlaggedResponseModel.create({
         responseId: submission._id,
         status: 'pending_priority_review'
@@ -279,7 +325,9 @@ export default defineEventHandler(async (event) => {
 
   setResponseStatus(event, 201)
 
-  // Use the successfully saved record for the returned assessment data.
+  // HTTP 201 indicates that a new assessment resource was created. Return the
+  // computed scores, severity categories, timestamp, and alert status so the
+  // client can acknowledge the result without recalculating it.
   return {
     message: 'DASS-21 assessment submitted successfully.',
     data: {
