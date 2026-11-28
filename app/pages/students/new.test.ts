@@ -1,5 +1,5 @@
 import { mount } from '@vue/test-utils'
-import { describe, expect, it, vi, afterEach } from 'vitest'
+import { describe, expect, it, vi} from 'vitest'
 import NewStudentPage from './new.vue'
 
 describe('Add Student form page', () => {
@@ -42,7 +42,7 @@ describe('Add Student form page', () => {
     expect(values).toEqual(['1', '2', '3', '4', '5'])
   })
 
-  // test 5: submitting an empty form shows a reuired error and a red border on every field
+  // test 5: submitting an empty form shows a required error and a red border on every field
   it('shows a required error under every field when submitting an empty form', async () => {
     const wrapper = mount(NewStudentPage)
 
@@ -76,7 +76,7 @@ describe('Add Student form page', () => {
     expect(wrapper.get('#email-address').classes()).toContain('input-error')
   })
 
-  // test 8: clicking cancel must send user back to user management page and discard unsaved input
+  // test 8: clicking cancel must send user back to user management page
     it('goes back to the students list on Cancel', async () => {
     const navigateTo = vi.fn()
     const wrapper = mount(NewStudentPage, { global: { mocks: { navigateTo } } })
