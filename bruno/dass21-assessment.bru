@@ -1,0 +1,254 @@
+meta {
+  name: DASS-21 Assessment Scenarios
+  type: http
+  seq: 2
+}
+
+post {
+  url: {{baseUrl}}/api/assessments/dass21
+  body: json
+  auth: none
+}
+
+headers {
+  Content-Type: application/json
+  Cookie: {{sessionCookie}}
+}
+
+body:json {
+  {
+    "responses": {
+      "item1": 1,
+      "item2": 2,
+      "item3": 1,
+      "item4": 1,
+      "item5": 2,
+      "item6": 2,
+      "item7": 3,
+      "item8": 3,
+      "item9": 2,
+      "item10": 3,
+      "item11": 1,
+      "item12": 2,
+      "item13": 1,
+      "item14": 3,
+      "item15": 1,
+      "item16": 2,
+      "item17": 3,
+      "item18": 1,
+      "item19": 3,
+      "item20": 2,
+      "item21": 1
+    }
+  }
+}
+
+tests {
+  function emptyResponses() {
+    const responses = {};
+    for (let item = 1; item <= 21; item += 1) {
+      responses[`item${item}`] = 0;
+    }
+    return responses;
+  }
+
+  function distributeRawScore(itemNumbers, rawScore) {
+    const responses = emptyResponses();
+    let remaining = rawScore;
+    for (const itemNumber of itemNumbers) {
+      const value = Math.min(3, remaining);
+      responses[`item${itemNumber}`] = value;
+      remaining -= value;
+    }
+    return responses;
+  }
+
+  function itemNumbersFor(scale) {
+    return {
+      depression: [3, 5, 10, 13, 16, 17, 21],
+      anxiety: [2, 4, 7, 9, 15, 19, 20],
+      stress: [1, 6, 8, 11, 12, 14, 18]
+    }[scale];
+  }
+
+  async function postAssessment(responses, authenticated = true) {
+    const headers = { 'Content-Type': 'application/json' };
+    if (authenticated) {
+      const sessionCookie = bru.getVar('sessionCookie');
+      if (!sessionCookie) {
+        throw new Error('Set the sessionCookie Bruno variable to a valid gco_session cookie.');
+      }
+      headers.Cookie = sessionCookie;
+    }
+
+    return await new Promise((resolve, reject) => {
+      bru.sendRequest({
+        method: 'POST',
+        url: `${bru.getVar('baseUrl')}/api/assessments/dass21`,
+        headers,
+        data: { responses },
+        timeout: 10000
+      }, (error, response) => {
+        if (response) {
+          resolve(response);
+        } else if (error && error.response) {
+          resolve(error.response);
+        } else {
+          reject(error || new Error('Request failed without a response.'));
+        }
+      });
+    });
+  }
+
+  async function assertSeverityCase(scale, rawScore, severity, alertTriggered) {
+    const response = await postAssessment(
+      distributeRawScore(itemNumbersFor(scale), rawScore)
+    );
+    expect(response.status).to.equal(201);
+    expect(response.data.data.scores[scale].rawScore).to.equal(rawScore);
+    expect(response.data.data.scores[scale].finalScore).to.equal(rawScore * 2);
+    expect(response.data.data.scores[`${scale}Severity`]).to.equal(severity);
+    expect(response.data.data.counselorAlertTriggered).to.equal(alertTriggered);
+  }
+
+  test('successful submission returns all scores and the expected severity format', function () {
+    const responseBody = res.getBody();
+    expect(res.getStatus()).to.equal(201);
+    expect(responseBody.data.success).to.equal(true);
+    expect(responseBody.data.scores.depression.rawScore).to.equal(13);
+    expect(responseBody.data.scores.depression.finalScore).to.equal(26);
+    expect(responseBody.data.scores.anxiety.rawScore).to.equal(14);
+    expect(responseBody.data.scores.anxiety.finalScore).to.equal(28);
+    expect(responseBody.data.scores.stress.rawScore).to.equal(13);
+    expect(responseBody.data.scores.stress.finalScore).to.equal(26);
+    expect(responseBody.data.overallSeverity).to.match(
+      /^\(D\) [^,]+, \(A\) [^,]+, \(S\) .+$/
+    );
+    expect(responseBody.data.counselorAlertTriggered).to.equal(true);
+  });
+
+  test('rejects a response value below zero', async function () {
+    const responses = emptyResponses();
+    responses.item1 = -1;
+    const response = await postAssessment(responses);
+    expect(response.status).to.equal(400);
+  });
+
+  test('rejects a response value above three', async function () {
+    const responses = emptyResponses();
+    responses.item1 = 4;
+    const response = await postAssessment(responses);
+    expect(response.status).to.equal(400);
+  });
+
+  test('rejects a decimal response value', async function () {
+    const responses = emptyResponses();
+    responses.item1 = 1.5;
+    const response = await postAssessment(responses);
+    expect(response.status).to.equal(400);
+  });
+
+  test('rejects a string response value', async function () {
+    const responses = emptyResponses();
+    responses.item1 = '2';
+    const response = await postAssessment(responses);
+    expect(response.status).to.equal(400);
+  });
+
+  test('rejects a request without the responses object', async function () {
+    const response = await postAssessment(undefined);
+    expect(response.status).to.equal(400);
+  });
+
+  test('rejects a request with missing assessment items', async function () {
+    const responses = emptyResponses();
+    delete responses.item21;
+    const response = await postAssessment(responses);
+    expect(response.status).to.equal(400);
+  });
+
+  test('rejects additional unexpected assessment items', async function () {
+    const responses = emptyResponses();
+    responses.item22 = 0;
+    const response = await postAssessment(responses);
+    expect(response.status).to.equal(400);
+  });
+
+  test('rejects an empty responses object', async function () {
+    const response = await postAssessment({});
+    expect(response.status).to.equal(400);
+  });
+
+  test('rejects a submission without an authentication cookie', async function () {
+    const response = await postAssessment(emptyResponses(), false);
+    expect(response.status).to.equal(401);
+  });
+
+  test('scores the specified item groups and doubles raw scores', async function () {
+    const responses = emptyResponses();
+    Object.assign(responses, {
+      item3: 1, item5: 2, item10: 3, item13: 1, item16: 2, item17: 3, item21: 1,
+      item2: 2, item4: 1, item7: 3, item9: 2, item15: 1, item19: 3, item20: 2,
+      item1: 1, item6: 2, item8: 3, item11: 1, item12: 2, item14: 3, item18: 1
+    });
+    const response = await postAssessment(responses);
+    const scores = response.data.data.scores;
+
+    expect(response.status).to.equal(201);
+    expect(scores.depression.rawScore).to.equal(13);
+    expect(scores.depression.finalScore).to.equal(26);
+    expect(scores.anxiety.rawScore).to.equal(14);
+    expect(scores.anxiety.finalScore).to.equal(28);
+    expect(scores.stress.rawScore).to.equal(13);
+    expect(scores.stress.finalScore).to.equal(26);
+    expect(response.data.data.counselorAlertTriggered).to.equal(true);
+  });
+
+  test('depression severity: Normal (raw 4)', async function () {
+    await assertSeverityCase('depression', 4, 'Normal', false);
+  });
+  test('depression severity: Mild (raw 5)', async function () {
+    await assertSeverityCase('depression', 5, 'Mild', false);
+  });
+  test('depression severity: Moderate (raw 7)', async function () {
+    await assertSeverityCase('depression', 7, 'Moderate', false);
+  });
+  test('depression severity: Severe (raw 11)', async function () {
+    await assertSeverityCase('depression', 11, 'Severe', true);
+  });
+  test('depression severity: Extremely Severe (raw 14)', async function () {
+    await assertSeverityCase('depression', 14, 'Extremely Severe', true);
+  });
+
+  test('anxiety severity: Normal (raw 3)', async function () {
+    await assertSeverityCase('anxiety', 3, 'Normal', false);
+  });
+  test('anxiety severity: Mild (raw 4)', async function () {
+    await assertSeverityCase('anxiety', 4, 'Mild', false);
+  });
+  test('anxiety severity: Moderate (raw 5)', async function () {
+    await assertSeverityCase('anxiety', 5, 'Moderate', false);
+  });
+  test('anxiety severity: Severe (raw 8)', async function () {
+    await assertSeverityCase('anxiety', 8, 'Severe', true);
+  });
+  test('anxiety severity: Extremely Severe (raw 10)', async function () {
+    await assertSeverityCase('anxiety', 10, 'Extremely Severe', true);
+  });
+
+  test('stress severity: Normal (raw 7)', async function () {
+    await assertSeverityCase('stress', 7, 'Normal', false);
+  });
+  test('stress severity: Mild (raw 8)', async function () {
+    await assertSeverityCase('stress', 8, 'Mild', false);
+  });
+  test('stress severity: Moderate (raw 10)', async function () {
+    await assertSeverityCase('stress', 10, 'Moderate', false);
+  });
+  test('stress severity: Severe (raw 13)', async function () {
+    await assertSeverityCase('stress', 13, 'Severe', true);
+  });
+  test('stress severity: Extremely Severe (raw 17)', async function () {
+    await assertSeverityCase('stress', 17, 'Extremely Severe', true);
+  });
+}
