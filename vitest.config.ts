@@ -11,14 +11,17 @@ export default defineConfig({
       {
         test: {
           name: 'unit',
-          include: ['app/**/*.test.{js,ts}', 'server/**/*.test.{js,ts}'],
+          include: [
+            'app/**/*.test.{ts,tsx}',
+            'server/**/*.test.{js,ts}'
+          ],
           environment: 'jsdom'
         }
       },
       {
         test: {
           name: 'e2e',
-          include: ['tests/e2e/*.{test,spec}.ts'],
+          include: ['test/e2e/*.{test,spec}.ts'],
           environment: 'node'
         }
       }
