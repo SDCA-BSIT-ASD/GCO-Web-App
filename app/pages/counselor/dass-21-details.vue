@@ -25,7 +25,7 @@
       </div>
 
       <div v-else-if="error" class="alert alert-error py-2.5 text-sm" role="alert">
-        <span>{{ error.message }}</span>
+        <span>{{ error.data?.message || error.message }}</span>
       </div>
 
       <template v-else-if="submission">
@@ -68,7 +68,13 @@
                 </div>
                 <div>
                   <dt class="text-xs text-base-content/60">Year level</dt>
-                  <dd class="font-semibold">Year {{ submission.student.yearLevel }}</dd>
+                  <dd class="font-semibold">
+                    {{
+                      typeof submission.student.yearLevel === 'number'
+                        ? `Year ${submission.student.yearLevel}`
+                        : submission.student.yearLevel
+                    }}
+                  </dd>
                 </div>
               </dl>
             </div>
@@ -182,8 +188,8 @@
 
   const route = useRoute()
   const router = useRouter()
-  const submissionId = computed(() => String(route.query.id || 'mock-dass-21-submission'))
-  const { data: submission, pending, error } = useDass21Detail(submissionId.value)
+  const submissionId = computed(() => String(route.query.id || ''))
+  const { data: submission, pending, error } = useDass21Detail(submissionId)
 
   const flaggedSubscaleText = computed(() => {
     if (!submission.value) {
