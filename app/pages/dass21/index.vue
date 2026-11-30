@@ -10,23 +10,23 @@
 
       <!-- Assessment Heading -->
       <div class="space-y-2">
-        <h1 class="text-2xl font-bold">
+        <h1 id="dass21-heading" class="text-2xl font-bold">
           Emotional Health & Wellbeing Check-In
         </h1>
 
-        <p class="text-sm text-base-content/70">
+        <p id="dass21-instructions" class="text-sm text-base-content/70">
           Please read each statement carefully and select the response
           that best describes your experience.
         </p>
 
-        <p class="text-xs text-base-content/50 italic">
+        <p id="dass21-description" class="text-xs text-base-content/50 italic">
           This assessment uses the Depression Anxiety Stress Scales
           (DASS-21), a standardized 21-item self-report questionnaire.
         </p>
       </div>
 
       <!-- Disclosure Accordion -->
-      <details class="collapse collapse-arrow border border-base-300 rounded-box">
+      <details id ="dass21-disclosure" class="collapse collapse-arrow border border-base-300 rounded-box">
         <summary class="collapse-title font-medium">
           About This Assessment
         </summary>
