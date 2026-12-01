@@ -22,7 +22,7 @@
       </div>
       <!-- Nav Links -->
       <ul class="menu w-full flex-1">
-        <li v-for="link in navLinks" :key="link.to">
+        <li v-for="link in visibleNavLinks" :key="link.to">
           <NuxtLink :to="link.to">{{ link.label }}</NuxtLink>
         </li>
       </ul>
@@ -37,6 +37,7 @@
 
 <script setup lang="ts">
   import { UserRound, LogOut } from 'lucide-vue-next'
+  import { computed } from 'vue'
 
   const { currentUser } = useCurrentUser()
 
@@ -46,6 +47,9 @@
     { label: 'Students', to: '/students' },
     { label: 'Reports', to: '/reports' },
   ]
+  const visibleNavLinks = computed(() => navLinks.filter((link) => {
+    return link.to !== '/students' || currentUser.value?.isCounselor === true
+  }))
 
   async function signOut() {
     await $fetch('/api/auth/logout', { method: 'POST' })

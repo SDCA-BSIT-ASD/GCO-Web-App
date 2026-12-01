@@ -14,7 +14,7 @@
     <!-- Center: Nav links (Desktop Only) -->
     <div class="navbar-center hidden lg:flex">
       <ul class="menu menu-horizontal px-1">
-        <li v-for="link in navLinks" :key="link.to">
+        <li v-for="link in visibleNavLinks" :key="link.to">
           <NuxtLink :to="link.to" class="btn btn-ghost btn-sm">{{ link.label }}</NuxtLink>
         </li>
       </ul>
@@ -47,6 +47,7 @@
 
 <script setup lang="ts">
   import { UserRound, LogOut, Menu } from 'lucide-vue-next'
+  import { computed } from 'vue'
 
   const { currentUser } = useCurrentUser()
 
@@ -56,6 +57,9 @@
     { label: 'Students', to: '/students' },
     { label: 'Reports', to: '/reports' },
   ]
+  const visibleNavLinks = computed(() => navLinks.filter((link) => {
+    return link.to !== '/students' || currentUser.value?.isCounselor === true
+  }))
 
   async function signOut() {
     await $fetch('/api/auth/logout', { method: 'POST' })
