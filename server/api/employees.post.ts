@@ -56,14 +56,17 @@ export default defineEventHandler(async (event) => {
   const sessionUser = getSessionUser(event)
 
   if (!sessionUser?.emailAddress) {
-    throw createError({
-      statusCode: 401,
-      statusMessage: 'Unauthorized'
-    })
+    setResponseStatus(event, 403)
+
+    return {
+      success: false,
+      message: 'User not authorized to add employees.'
+    }
   }
 
   const adminEmployee = await EmployeeModel.findOne({
     emailAddress: sessionUser.emailAddress,
+    type: 'ICT Personnel',
     isAdmin: true
   })
 
@@ -102,7 +105,7 @@ export default defineEventHandler(async (event) => {
 
   const data = parseResult.data
 
-   if (data.type === 'Faculty') {
+ if (data.type === 'Faculty') {
     const program = await AcademicProgramModel.findOne({
       programName: data.department
     })
@@ -165,8 +168,6 @@ export default defineEventHandler(async (event) => {
 
     throw error
   }
-
-
 
   setResponseStatus(event, 201)
 
