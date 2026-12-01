@@ -1,4 +1,5 @@
 import type { H3Event } from 'h3'
+import { Types } from 'mongoose'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const mocks = vi.hoisted(() => ({
@@ -67,9 +68,11 @@ describe('GET /api/students', () => {
   })
 
   it('returns student records with the agreed fields', async () => {
+    const select = vi.fn().mockReturnThis()
     mocks.findStudents.mockReturnValue({
-      select: vi.fn().mockReturnThis(),
+      select,
       lean: vi.fn().mockResolvedValue([{
+        _id: new Types.ObjectId('674a1234567890abcdef1234'),
         studentNumber: '2024-001',
         firstName: 'John',
         lastName: 'Doe',
@@ -77,7 +80,7 @@ describe('GET /api/students', () => {
         programName: 'Bachelor of Science in Information Technology',
         yearLevel: 2,
         status: 'Active',
-        _id: 'excluded'
+        createdAt: new Date('2026-01-01T00:00:00Z')
       }])
     })
     const { event, response } = createEvent()
@@ -85,6 +88,7 @@ describe('GET /api/students', () => {
     await expect(getStudents(event)).resolves.toEqual({
       success: true,
       data: [{
+        id: '674a1234567890abcdef1234',
         studentNumber: '2024-001',
         firstName: 'John',
         lastName: 'Doe',

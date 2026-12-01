@@ -30,12 +30,13 @@ export default defineEventHandler(async (event) => {
     }
 
     const students = await StudentModel.find({})
-      .select('studentNumber firstName lastName emailAddress programName yearLevel status -_id')
+      .select('_id studentNumber firstName lastName emailAddress programName yearLevel status')
       .lean()
 
     return {
       success: true,
       data: students.map(student => ({
+        id: String(student._id),
         studentNumber: student.studentNumber,
         firstName: student.firstName,
         lastName: student.lastName,
