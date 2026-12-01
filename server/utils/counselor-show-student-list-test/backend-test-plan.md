@@ -4,7 +4,8 @@
 **Feature:** Counselor: Show Student List  
 **Scope:** Backend  
 **Status:** Implemented - automated tests written  
-**Last run:** _<date / commit>_
+**Last run:** _<date / commit>_  
+**Test location:** `server/utils/counselor-show-student-list-test/` (`unit-backend.test.ts`, `integration.test.ts`)
 
 ## 1. Testing Objective
 
@@ -154,16 +155,14 @@ These tests start a real HTTP server and send real requests. The route, cookie p
 
 ## 6. How to Run
 
-```
-npx vitest run tests/counselor-show-student-list
-```
-
-To run only the backend files, add the file name:
+Run the backend files one at a time (the folder also holds the frontend test, which needs the frontend branch):
 
 ```
-npx vitest run tests/counselor-show-student-list/unit-backend.test.ts
-npx vitest run tests/counselor-show-student-list/integration.test.ts
+npx vitest run server/utils/counselor-show-student-list-test/unit-backend.test.ts
+npx vitest run server/utils/counselor-show-student-list-test/integration.test.ts
 ```
+
+Expected: 14 unit tests and 6 integration tests pass.
 
 ## 7. Completion Criteria
 
