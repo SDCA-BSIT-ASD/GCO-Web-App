@@ -1,7 +1,9 @@
 <script setup lang="ts">
 defineProps<{
+  id: string
   number: number
   question: string
+  showError?: boolean
 }>()
 
 const selectedAnswer = defineModel<number | null>()
@@ -15,12 +17,21 @@ const options = [
 </script>
 
 <template>
-  <div class="rounded-box border border-base-300 p-5 space-y-4">
+  <div
+    :id="id"
+    class="rounded-box border border-base-300 p-5 space-y-4"
+>
     <h3 class="font-bold">
       Question {{ number }}
     </h3>
 
     <p>{{ question }}</p>
+     <p
+      v-if="showError"
+      class="text-error text-sm"
+      >
+      This question is required.
+      </p>
 
     <div class="space-y-2">
       <label
