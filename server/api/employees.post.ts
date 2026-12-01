@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import { EmployeeModel } from '../models/Employee'
 import { getSessionUser } from '../utils/auth'
+import { AcademicProgramModel } from '../models/AcademicProgram'
 
 const createEmployeeSchema = z.object({
   firstName: z.string().trim().min(1, 'First name is required'),
@@ -100,6 +101,21 @@ export default defineEventHandler(async (event) => {
   }
 
   const data = parseResult.data
+
+   if (data.type === 'Faculty') {
+    const program = await AcademicProgramModel.findOne({
+      programName: data.department
+    })
+
+    if (!program) {
+      setResponseStatus(event, 422)
+
+      return {
+        success: false,
+        message: 'Invalid employee details or permissions.'
+      }
+    }
+  }
 
   const existingEmployee = await EmployeeModel.findOne({
     $or: [
