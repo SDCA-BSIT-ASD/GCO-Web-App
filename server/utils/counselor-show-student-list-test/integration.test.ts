@@ -1,3 +1,4 @@
+// @vitest-environment node
 /// <reference types="node" />
 import { createServer, type Server } from 'node:http'
 import type { AddressInfo } from 'node:net'
@@ -22,7 +23,7 @@ const db = vi.hoisted(() => ({
   employees: [] as FakeEmployee[]
 }))
 
-vi.mock('../../server/models/Student', () => ({
+vi.mock('../../models/Student', () => ({
   StudentModel: {
     find: () => ({
       select: () => ({
@@ -32,7 +33,7 @@ vi.mock('../../server/models/Student', () => ({
   }
 }))
 
-vi.mock('../../server/models/Employee', () => ({
+vi.mock('../../models/Employee', () => ({
   EmployeeModel: {
     // Honors the same filter the real code uses, so a non-counselor
     // employee really is rejected by the query, not by the test.
@@ -44,8 +45,8 @@ vi.mock('../../server/models/Employee', () => ({
   }
 }))
 
-import studentsHandler from '../../server/api/students.get'
-import { SESSION_COOKIE, encodeSessionValue } from '../../server/utils/auth.js'
+import studentsHandler from '../../api/students.get.js'
+import { SESSION_COOKIE, encodeSessionValue } from '../auth.js'
 
 // ---------------------------------------------------------------------------
 // Test server

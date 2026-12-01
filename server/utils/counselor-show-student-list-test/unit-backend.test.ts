@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { H3Event } from 'h3'
 
@@ -25,14 +26,14 @@ vi.mock('h3', async (importOriginal) => {
   return { ...actual, setResponseStatus }
 })
 
-vi.mock('../../server/models/Student', () => ({ StudentModel: { find } }))
-vi.mock('../../server/models/Employee', () => ({ EmployeeModel: { findOne } }))
-vi.mock('../../server/utils/auth', () => ({ getSessionUser }))
+vi.mock('../../models/Student', () => ({ StudentModel: { find } }))
+vi.mock('../../models/Employee', () => ({ EmployeeModel: { findOne } }))
+vi.mock('../auth', () => ({ getSessionUser }))
 // The handler tests use a mocked role check. The role-check tests further down
 // load the REAL counselor-auth module with vi.importActual.
-vi.mock('../../server/utils/counselor-auth', () => ({ getCounselorAccessError }))
+vi.mock('../counselor-auth', () => ({ getCounselorAccessError }))
 
-import studentsHandler from '../../server/api/students.get'
+import studentsHandler from '../../api/students.get'
 
 const event = {} as H3Event
 
@@ -208,8 +209,8 @@ describe('getCounselorAccessError (role check)', () => {
   } | null>
 
   beforeAll(async () => {
-    const actual = await vi.importActual<typeof import('../../server/utils/counselor-auth')>(
-      '../../server/utils/counselor-auth'
+    const actual = await vi.importActual<typeof import('../counselor-auth')>(
+      '../counselor-auth'
     )
     realGetCounselorAccessError = actual.getCounselorAccessError
   })

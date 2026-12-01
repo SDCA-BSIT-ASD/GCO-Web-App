@@ -21,14 +21,6 @@ export default defineConfig({
           include: ['tests/e2e/*.{test,spec}.ts'],
           environment: 'node'
         }
-      },
-            {
-        extends: true,
-        test: {
-          name: 'issue-44',
-          include: ['tests/counselor-show-student-list/**/*.test.ts'],
-          environment: 'node'
-        }
       }
     ]
   }
