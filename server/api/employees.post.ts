@@ -124,9 +124,7 @@ export default defineEventHandler(async (event) => {
       emailAddress: data.emailAddress,
       employeeNumber: data.employeeNumber,
       type: data.type,
-      department: data.type === 'Faculty' && data.department
-        ? data.department
-        : 'N/A',
+      department: data.department,
       isAdmin: data.type === 'ICT Personnel' ? data.isAdmin : false
     } as any)
 
