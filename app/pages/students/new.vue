@@ -47,7 +47,7 @@ const validateField = (field: StudentField) => {
     }
   }
 
-  if (field === 'yearLevel' && !['1', '2', '3', '4'].includes(value)) {
+  if (field === 'yearLevel' && !['1', '2', '3', '4', '5'].includes(value)) {
     errors[field] = 'Please select a valid year level.'
     return false
   }
@@ -206,6 +206,7 @@ const handleSubmit = () => {
                 <option value="2">2nd Year</option>
                 <option value="3">3rd Year</option>
                 <option value="4">4th Year</option>
+                <option value="5">5th Year</option>
               </select>
               <p v-if="errors.yearLevel" class="mt-1 text-sm text-error">
                 {{ errors.yearLevel }}
