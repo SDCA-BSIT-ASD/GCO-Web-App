@@ -1,5 +1,11 @@
 <script setup lang="ts">
 import { reactive } from 'vue'
+import type { AcademicProgram } from '#shared/types/AcademicProgram'
+
+const { data: academicPrograms, pending, error } = useFetch<AcademicProgram[]>('/api/academic-programs', {
+  server: false,
+  default: () => []
+})
 
 type StudentField =
   | 'firstName'
@@ -178,9 +184,17 @@ const handleSubmit = () => {
               class="select select-bordered w-full"
               :class="{ 'select-error': errors.programName }"
               :aria-invalid="!!errors.programName"
+              :disabled="pending || !!error || academicPrograms.length === 0"
               @blur="validateField('programName')"
             >
               <option value="" disabled>Select academic program</option>
+              <option
+                v-for="program in academicPrograms"
+                :key="program.programCode"
+                :value="program.programName"
+              >
+                {{ program.programName }}
+              </option>
             </select>
             <p v-if="errors.programName" class="mt-1 text-sm text-error">
               {{ errors.programName }}
