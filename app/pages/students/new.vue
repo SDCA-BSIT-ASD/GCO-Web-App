@@ -1,11 +1,15 @@
 <script setup lang="ts">
-import { reactive } from 'vue'
+import { computed, reactive, ref } from 'vue'
 import type { AcademicProgram } from '#shared/types/AcademicProgram'
 
 const { data: academicPrograms, pending, error } = useFetch<AcademicProgram[]>('/api/academic-programs', {
   server: false,
   default: () => []
 })
+
+const activePrograms = computed(() =>
+  (academicPrograms.value ?? []).filter(program => program.isActive)
+)
 
 type StudentField =
   | 'firstName'
@@ -36,6 +40,10 @@ const errors = reactive<Record<StudentField, string>>({
   status: '',
 })
 
+const isSubmitting = ref(false)
+const successMessage = ref('')
+const errorMessage = ref('')
+
 const validateField = (field: StudentField) => {
   const value = form[field].trim()
 
@@ -49,6 +57,22 @@ const validateField = (field: StudentField) => {
 
     if (!emailPattern.test(value)) {
       errors[field] = 'Please enter a valid @sdca.edu.ph email address.'
+      return false
+    }
+  }
+
+  if (field === 'studentNumber') {
+    const studentNumber = Number(value)
+
+    if (!Number.isSafeInteger(studentNumber) || studentNumber < 1) {
+      errors[field] = 'Please enter a valid student number.'
+      return false
+    }
+  }
+
+  if (field === 'programName') {
+    if (!activePrograms.value.some(program => program.programName === value)) {
+      errors[field] = 'Please select a valid academic program.'
       return false
     }
   }
@@ -74,8 +98,84 @@ const validateForm = () => {
   return results.every(Boolean)
 }
 
-const handleSubmit = () => {
+const resetForm = () => {
+  const fields = Object.keys(form) as StudentField[]
+
+  fields.forEach(field => {
+    form[field] = ''
+    errors[field] = ''
+  })
+}
+
+const handleCancel = () => {
+  resetForm()
+  successMessage.value = ''
+  errorMessage.value = ''
+
+  return navigateTo('/students')
+}
+
+const handleSubmit = async () => {
+  if (isSubmitting.value) return
+
+  successMessage.value = ''
+  errorMessage.value = ''
+
   if (!validateForm()) return
+
+  isSubmitting.value = true
+
+  try {
+    const response = await $fetch<{ message: string }>('/api/students', {
+      method: 'POST',
+      body: {
+        firstName: form.firstName.trim(),
+        lastName: form.lastName.trim(),
+        emailAddress: form.emailAddress.trim().toLowerCase(),
+        studentNumber: Number(form.studentNumber),
+        programName: form.programName.trim(),
+        yearLevel: Number(form.yearLevel),
+        status: form.status,
+      },
+    })
+
+    successMessage.value = response.message || 'Student created successfully.'
+    resetForm()
+  } catch (err: unknown) {
+    const apiError = err as {
+      statusCode?: number
+      status?: number
+      data?: {
+        statusCode?: number
+        statusMessage?: string
+        message?: string
+      }
+    }
+
+    const statusCode =
+      apiError.statusCode ??
+      apiError.status ??
+      apiError.data?.statusCode
+
+    if (statusCode === 409) {
+      errorMessage.value = 'A student with that email address or student number already exists.'
+      errors.emailAddress = 'Please check if this email address is already registered.'
+      errors.studentNumber = 'Please check if this student number is already registered.'
+    } else if (statusCode === 400) {
+      errorMessage.value =
+        apiError.data?.statusMessage ||
+        apiError.data?.message ||
+        'Please check the student information and try again.'
+    } else if (statusCode === 401) {
+      errorMessage.value = 'Your session has expired. Please log in again.'
+    } else if (statusCode === 403) {
+      errorMessage.value = 'You are not authorized to add students.'
+    } else {
+      errorMessage.value = 'Unable to add student. Please try again.'
+    }
+  } finally {
+    isSubmitting.value = false
+  }
 }
 </script>
 
@@ -88,6 +188,22 @@ const handleSubmit = () => {
           <p class="text-sm text-base-content/60">
             Fill in the required student information below.
           </p>
+        </div>
+
+        <div
+          v-if="successMessage"
+          class="alert alert-success mb-4"
+          role="status"
+        >
+          {{ successMessage }}
+        </div>
+
+        <div
+          v-if="errorMessage"
+          class="alert alert-error mb-4"
+          role="alert"
+        >
+          {{ errorMessage }}
         </div>
 
         <form class="space-y-5" novalidate @submit.prevent="handleSubmit">
@@ -105,6 +221,7 @@ const handleSubmit = () => {
                 :class="{ 'input-error': errors.firstName }"
                 placeholder="Enter first name"
                 :aria-invalid="!!errors.firstName"
+                :disabled="isSubmitting"
                 @blur="validateField('firstName')"
               />
               <p v-if="errors.firstName" class="mt-1 text-sm text-error">
@@ -125,6 +242,7 @@ const handleSubmit = () => {
                 :class="{ 'input-error': errors.lastName }"
                 placeholder="Enter last name"
                 :aria-invalid="!!errors.lastName"
+                :disabled="isSubmitting"
                 @blur="validateField('lastName')"
               />
               <p v-if="errors.lastName" class="mt-1 text-sm text-error">
@@ -146,6 +264,7 @@ const handleSubmit = () => {
               :class="{ 'input-error': errors.emailAddress }"
               placeholder="student@sdca.edu.ph"
               :aria-invalid="!!errors.emailAddress"
+              :disabled="isSubmitting"
               @blur="validateField('emailAddress')"
             />
             <p v-if="errors.emailAddress" class="mt-1 text-sm text-error">
@@ -162,10 +281,12 @@ const handleSubmit = () => {
               id="student-number"
               v-model="form.studentNumber"
               type="text"
+              inputmode="numeric"
               class="input input-bordered w-full"
               :class="{ 'input-error': errors.studentNumber }"
               placeholder="Enter student number"
               :aria-invalid="!!errors.studentNumber"
+              :disabled="isSubmitting"
               @blur="validateField('studentNumber')"
             />
             <p v-if="errors.studentNumber" class="mt-1 text-sm text-error">
@@ -184,19 +305,28 @@ const handleSubmit = () => {
               class="select select-bordered w-full"
               :class="{ 'select-error': errors.programName }"
               :aria-invalid="!!errors.programName"
-              :disabled="pending || !!error || academicPrograms.length === 0"
+              :disabled="isSubmitting || pending || !!error || activePrograms.length === 0"
               @blur="validateField('programName')"
             >
               <option value="" disabled>Select academic program</option>
               <option
-                v-for="program in academicPrograms"
+                v-for="program in activePrograms"
                 :key="program.programCode"
                 :value="program.programName"
               >
                 {{ program.programName }}
               </option>
             </select>
-            <p v-if="errors.programName" class="mt-1 text-sm text-error">
+            <p v-if="pending" class="mt-1 text-sm text-base-content/60">
+              Loading academic programs...
+            </p>
+            <p v-else-if="error" class="mt-1 text-sm text-error">
+              Unable to load academic programs. Please try again.
+            </p>
+            <p v-else-if="activePrograms.length === 0" class="mt-1 text-sm text-base-content/60">
+              No active academic programs available.
+            </p>
+            <p v-else-if="errors.programName" class="mt-1 text-sm text-error">
               {{ errors.programName }}
             </p>
           </div>
@@ -213,6 +343,7 @@ const handleSubmit = () => {
                 class="select select-bordered w-full"
                 :class="{ 'select-error': errors.yearLevel }"
                 :aria-invalid="!!errors.yearLevel"
+                :disabled="isSubmitting"
                 @blur="validateField('yearLevel')"
               >
                 <option value="" disabled>Select year level</option>
@@ -238,6 +369,7 @@ const handleSubmit = () => {
                 class="select select-bordered w-full"
                 :class="{ 'select-error': errors.status }"
                 :aria-invalid="!!errors.status"
+                :disabled="isSubmitting"
                 @blur="validateField('status')"
               >
                 <option value="" disabled>Select status</option>
@@ -251,15 +383,24 @@ const handleSubmit = () => {
           </div>
 
           <div class="flex justify-end gap-3 pt-4">
-             <button
+            <button
               type="button"
               class="btn btn-outline btn-error hover:text-white"
-              @click="navigateTo('/students')"
+              :disabled="isSubmitting"
+              @click="handleCancel"
             >
               Cancel
             </button>
-            <button type="submit" class="btn btn-primary">
-              Add Student
+            <button
+              type="submit"
+              class="btn btn-primary"
+              :disabled="isSubmitting || pending || !!error || activePrograms.length === 0"
+            >
+              <span
+                v-if="isSubmitting"
+                class="loading loading-spinner loading-sm"
+              ></span>
+              {{ isSubmitting ? 'Adding Student...' : 'Add Student' }}
             </button>
           </div>
         </form>
