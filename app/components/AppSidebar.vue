@@ -23,7 +23,12 @@
       <!-- Nav Links -->
       <ul class="menu w-full flex-1">
         <li v-for="link in navLinks" :key="link.to">
-          <NuxtLink :to="link.to">{{ link.label }}</NuxtLink>
+          <NuxtLink
+            :to="link.to"
+            :class="{ 'menu-active': isActiveLink(link.to) }"
+          >
+            {{ link.label }}
+          </NuxtLink>
         </li>
       </ul>
       <!-- Sign Out -->
@@ -38,13 +43,23 @@
 <script setup lang="ts">
   import { UserRound, LogOut } from 'lucide-vue-next'
 
+  const route = useRoute()
   const { currentUser } = useCurrentUser()
 
   const navLinks = [
     { label: 'Dashboard', to: '/' },
+    { label: 'Students', to: '/students' },
     { label: 'Academic Terms', to: '/academic-terms' },
     { label: 'Reports', to: '/reports' },
   ]
+
+  function isActiveLink(to: string) {
+    if (to === '/') {
+      return route.path === '/'
+    }
+
+    return route.path === to || route.path.startsWith(`${to}/`)
+  }
 
   async function signOut() {
     await $fetch('/api/auth/logout', { method: 'POST' })

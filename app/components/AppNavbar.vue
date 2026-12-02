@@ -15,7 +15,13 @@
     <div class="navbar-center hidden lg:flex">
       <ul class="menu menu-horizontal px-1">
         <li v-for="link in navLinks" :key="link.to">
-          <NuxtLink :to="link.to" class="btn btn-ghost btn-sm">{{ link.label }}</NuxtLink>
+          <NuxtLink
+            :to="link.to"
+            class="btn btn-ghost btn-sm"
+            :class="{ 'btn-active': isActiveLink(link.to) }"
+          >
+            {{ link.label }}
+          </NuxtLink>
         </li>
       </ul>
     </div>
@@ -48,13 +54,23 @@
 <script setup lang="ts">
   import { UserRound, LogOut, Menu } from 'lucide-vue-next'
 
+  const route = useRoute()
   const { currentUser } = useCurrentUser()
 
   const navLinks = [
     { label: 'Dashboard', to: '/' },
+    { label: 'Students', to: '/students' },
     { label: 'Academic Terms', to: '/academic-terms' },
     { label: 'Reports', to: '/reports' },
   ]
+
+  function isActiveLink(to: string) {
+    if (to === '/') {
+      return route.path === '/'
+    }
+
+    return route.path === to || route.path.startsWith(`${to}/`)
+  }
 
   async function signOut() {
     await $fetch('/api/auth/logout', { method: 'POST' })
